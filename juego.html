@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Edge of Tomorrow: Remake</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; }
+        /* Controles táctiles estilo juego clásico */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .hud { position: absolute; color: #00ffcc; font-family: monospace; font-size: 20px; text-shadow: 2px 2px #000; padding: 15px; }
+        #health { top: 10px; left: 10px; }
+        #loop-count { top: 10px; right: 10px; }
+        #shoot-btn { 
+            position: absolute; bottom: 40px; right: 40px; width: 80px; height: 80px; 
+            background: rgba(255, 0, 0, 0.4); border: 3px solid #ff0000; border-radius: 50%; 
+            pointer-events: auto; color: white; font-weight: bold; font-size: 18px;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    
+    <div id="ui-layer">
+        <div id="health" class="hud">VIDA: 100%</div>
+        <div id="loop-count" class="hud">BUCLE: #1</div>
+        <button id="shoot-btn">FUEGO</button>
+    </div>
+
+    <script>
+        let scene, camera, renderer, mimic, gun;
+        let loop = 1;
+        let health = 100;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // 1. Escena y Niebla (Atmósfera de la película)
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x22252a);
+            scene.fog = new THREE.FogExp2(0x22252a, 0.05);
+
+            // 2. Cámara (Perspectiva en primera persona)
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 5); // Altura de los ojos humanos
+
+            // 3. Renderizador optimizado para pantallas modernas
+            renderer = new THREE.WebGLRenderer({ antialias: false }); // Sin antialias para mantener el look retro
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            // 4. Luces de combate
+            const ambientLight = new THREE.AmbientLight(0x444444);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffaa66, 0.8);
+            dirLight.position.set(10, 20, 10);
+            scene.add(dirLight);
+
+            // 5. La playa (Suelo oscuro)
+            const floorGeo = new THREE.PlaneGeometry(100, 100);
+            const floorMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // 6. El Mímico (Prototipo con movimiento caótico)
+            const mimicGeo = new THREE.SphereGeometry(1, 8, 8); // Gráficos de pocos polígonos
+            const mimicMat = new THREE.MeshBasicMaterial({ color: 0xff3300, wireframe: true });
+            mimic = new THREE.Mesh(mimicGeo, mimicMat);
+            resetMimic();
+            scene.add(mimic);
+
+            // 7. El arma del jugador (Enfoque FPS)
+            const gunGeo = new THREE.BoxGeometry(0.2, 0.2, 1);
+            const gunMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+            gun = new THREE.Mesh(gunGeo, gunMat);
+            gun.position.set(0.3, -0.4, -0.8); // Abajo a la derecha de la pantalla
+            camera.add(gun);
+            scene.add(camera);
+
+            // Evento de disparo táctil
+            document.getElementById('shoot-btn').addEventListener('touchstart', shoot);
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function resetMimic() {
+            mimic.position.set((Math.random() - 0.5) * 10, 1, -20);
+        }
+
+        function shoot() {
+            // Animación simple de retroceso
+            gun.position.z += 0.1;
+            setTimeout(() => gun.position.z -= 0.1, 50);
+
+            // Si el enemigo está en la mira al disparar
+            if (Math.abs(mimic.position.x) < 1.5) {
+                resetMimic();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Movimiento errático/espasmódico del Mímico hacia el jugador
+            mimic.position.z += 0.15;
+            mimic.position.x += Math.sin(Date.now() * 0.01) * 0.1; // Zigzag rápido
+            mimic.rotation.y += 0.2; // Giro violento
+
+            // Colisión con el jugador (Muerte y reinicio de Bucle)
+            if (mimic.position.z >= camera.position.z) {
+                loop++;
+                document.getElementById('loop-count').innerText = `BUCLE: #${loop}`;
+                alert(`¡Un Mímico te ha destrozado! Bucle temporal activado.`);
+                resetMimic();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>
